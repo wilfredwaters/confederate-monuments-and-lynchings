@@ -81,6 +81,7 @@ button,select{font:13px sans-serif;padding:5px 10px;border:1px solid #888;border
     <button data-k="mon" aria-pressed="true"><i class="tri"></i>Confederate monument</button>
     <button data-k="gone" aria-pressed="true"><b style="color:#1f6fd1">&#9651;</b> Removed</button>
     <button data-k="crt" aria-pressed="true"><i class="crt"></i>State ban on teaching race (2021&ndash;)</button>
+    <span style="font-size:12px;color:var(--muted);align-self:center"><b style="color:#e66101">- - -</b> struck down</span>
   </div>
   <div id="filters">
     <select id="fSym" aria-label="Confederate symbols shown">
@@ -145,13 +146,15 @@ button,select{font:13px sans-serif;padding:5px 10px;border:1px solid #888;border
   <p>Inspired by <a href="https://monroeworktoday.org/" target="_blank" rel="noopener">Monroe Work Today</a>, which maps a larger lynching record (1835&ndash;1964). Its full data is not public, so it is not used here.</p>
 
   <h3>State bans on teaching about race</h3>
-  <p>From 2021, states began restricting how public schools teach about racism, often framed as bans on "critical race theory" or "divisive concepts." Purple states have a measure in force: a law, an executive order, a state board rule or an attorney general opinion. A state fills in the year its first measure took effect; click it for the measures and later ones. A dashed outline means a court struck the measure down (Arizona in 2021, New Hampshire in 2024). Source: Education Week, <a href="https://www.edweek.org/policy-politics/map-where-critical-race-theory-is-under-attack/2021/06" target="_blank" rel="noopener">Map: Where Critical Race Theory Is Under Attack</a> (data to July 2026; 21 states plus the two struck down). Many later measures also target diversity, equity and inclusion programs.</p>
+  <p>From 2021, states began restricting how public schools teach about racism, often framed as bans on "critical race theory" or "divisive concepts." Purple states have a measure in force: a law, an executive order, a state board rule or an attorney general opinion. A state fills in the year its first measure took effect; click it for the measures and later ones. A thick dashed orange outline means a court struck the measure down (Arizona in 2021, New Hampshire in 2024). Source: Education Week, <a href="https://www.edweek.org/policy-politics/map-where-critical-race-theory-is-under-attack/2021/06" target="_blank" rel="noopener">Map: Where Critical Race Theory Is Under Attack</a> (data to July 2026; 21 states plus the two struck down). Many later measures also target diversity, equity and inclusion programs.</p>
 
   <h3>Limits</h3>
   <ul>
     <li>Every lynching count is an undercount: many killings were never reported.</li>
     <li>The lynching data ends in 1941; monuments run to the present. After 1941 the chart shows monuments only.</li>
     <li>Monument data covers symbols reported to and checked by SPLC; it misses some.</li>
+    <li>SPLC gave no coordinates for 61 symbols, mostly roads. We placed 60 of them ourselves with OpenStreetMap: 24 at the named road, school or monument, 36 at the city or county centre (their popups say so).</li>
+    <li>SPLC's public data stops at 2023, so removals after that are missing; removals continued, and some symbols have since been restored.</li>
     <li><span id="unplaced"></span> victims whose county is unknown are not mapped.</li>
   </ul>
   <p><button id="closeAbout">Close</button></p>
@@ -174,7 +177,9 @@ var PLAY_MS = 220;        // per year while playing
 var COL = {lyn:'#e41a1c', mon:'#111', gone:'#1f6fd1', monBar:getVar('--mon')};
 
 // data.js row layouts (see tools/build.py).
-var M = {lat:0, lon:1, year:2, type:3, status:4, name:5, honor:6, city:7, state:8, sponsor:9, removed:10};
+var M = {lat:0, lon:1, year:2, type:3, status:4, name:5, honor:6, city:7, state:8, sponsor:9, removed:10, prec:11};
+// Where SPLC gave no coordinates we geocoded the symbol (tools/geocode_missing.py).
+var PREC = {feature:'Placed by us from its name and city (OpenStreetMap)', city:'Approximate: placed at the city centre', county:'Approximate: placed at the county centre'};
 var V = {lat:0, lon:1, year:2, month:3, day:4, name:5, race:6, alleged:7, method:8, county:9, state:10, city:11, src:12};
 var TYPE = {M:'Monument', R:'Roadway', S:'School', B:'Building', C:'County or city', O:'Other'};
 var STATUS = {L:'Still standing', N:'Renamed', X:'Removed', V:'Relocated', P:'Removal pending', D:'Statue removed, pedestal remains', R:'Reconciliation'};
@@ -210,13 +215,16 @@ STATE_LABELS.forEach(function(s){
   L.marker([s[2], s[3]], {icon:icon, pane:'stateLabels', interactive:false, keyboard:false}).addTo(map);
 });
 // State bans on teaching about race (crt.js): states fill purple from the
-// year their first measure took effect; one struck down by a court keeps a
-// dashed outline only from that year.
-var CRT = {}, CRT_COL = '#7b3294', MONTHS_FULL = ['', 'January','February','March','April','May','June','July','August','September','October','November','December'];
+// year their first measure took effect; one struck down by a court shows a
+// thick dashed orange outline from that year. Drawn above the black state
+// borders. The marks' canvas covers the map and takes the mouse, so state
+// details come from map clicks and hovers that miss a mark (point in polygon).
+var CRT = {}, CRT_COL = '#7b3294', STRUCK_COL = '#e66101', MONTHS_FULL = ['', 'January','February','March','April','May','June','July','August','September','October','November','December'];
 CRT_BANS.forEach(function(b){ CRT[b[0]] = b; });
-map.createPane('crt').style.zIndex = 340;
+map.createPane('crt').style.zIndex = 360;
+map.getPane('crt').style.pointerEvents = 'none';
 var crtLayer = L.geoJson({type:'FeatureCollection', features:STATES.features.filter(function(f){ return CRT[f.properties.s]; })},
-  {pane:'crt', style:{opacity:0, fillOpacity:0}, onEachFeature:function(f, l){ l.bindPopup(function(){ return crtPopup(CRT[f.properties.s]); }); }}).addTo(map);
+  {pane:'crt', interactive:false, renderer:L.svg({pane:'crt'}), style:{opacity:0, fillOpacity:0}}).addTo(map);
 var STATE_NAME = {};
 STATE_LABELS.forEach(function(s){ STATE_NAME[s[0]] = s[1]; });
 function crtPopup(b){
@@ -230,10 +238,46 @@ function crtStyle(Y){
   crtLayer.eachLayer(function(l){
     var b = CRT[l.feature.properties.s];
     if(!filt.crt || Y < b[1]){ l.setStyle({opacity:0, fillOpacity:0}); return; }
-    if(b[5] && Y >= b[5]){ l.setStyle({color:CRT_COL, weight:1.5, opacity:.8, dashArray:'4 4', fillOpacity:0}); return; }
+    if(b[5] && Y >= b[5]){ l.setStyle({color:STRUCK_COL, weight:3.5, opacity:1, dashArray:'7 5', fillColor:STRUCK_COL, fillOpacity:.08}); return; }
     l.setStyle({color:CRT_COL, weight:Y === b[1] ? 3 : 1.5, opacity:.9, dashArray:null, fillColor:CRT_COL, fillOpacity:Y === b[1] ? .4 : .22});
   });
 }
+// Ray-casting point-in-polygon over a GeoJSON Polygon or MultiPolygon.
+function inRing(x, y, ring){
+  var inside = false;
+  for(var i = 0, j = ring.length - 1; i < ring.length; j = i++){
+    var xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+    if(((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)){ inside = !inside; }
+  }
+  return inside;
+}
+function inGeom(x, y, g){
+  var polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+  return polys.some(function(p){ return inRing(x, y, p[0]) && !p.slice(1).some(function(h){ return inRing(x, y, h); }); });
+}
+// The shown ban (if any) under a map position, for the current year.
+function crtAt(ll){
+  if(!filt.crt){ return null; }
+  var hit = null;
+  crtLayer.eachLayer(function(l){
+    var b = CRT[l.feature.properties.s];
+    if(!hit && year >= b[1] && inGeom(ll.lng, ll.lat, l.feature.geometry)){ hit = b; }
+  });
+  return hit;
+}
+var crtTip = L.tooltip({sticky:true, direction:'top', offset:[0, -8]});
+map.on('click', function(e){
+  if(e.sourceTarget !== map){ return; }
+  var b = crtAt(e.latlng);
+  if(b){ L.popup().setLatLng(e.latlng).setContent(crtPopup(b)).openOn(map); }
+});
+map.on('mousemove', function(e){
+  var b = crtAt(e.latlng);
+  map.getContainer().style.cursor = b ? 'pointer' : '';
+  if(!b){ map.closeTooltip(crtTip); return; }
+  crtTip.setLatLng(e.latlng).setContent('<b>'+esc(STATE_NAME[b[0]] || b[0])+'</b>: '+(b[5] && year >= b[5] ? 'ban struck down '+b[5] : 'ban since '+b[1])+' \u00b7 click for details');
+  if(!map.hasLayer(crtTip)){ crtTip.addTo(map); }
+});
 function crtCount(Y){ return CRT_BANS.filter(function(b){ return Y >= b[1] && !(b[5] && Y >= b[5]); }).length; }
 
 function stateZoom(){ map.getContainer().classList.toggle('st-full', map.getZoom() >= STATE_FULL_ZOOM); }
@@ -273,6 +317,7 @@ function monHtml(d){
   return '<b>'+esc(d[M.name])+'</b><br>'+esc(TYPE[d[M.type]])+(d[M.year] ? ', dedicated '+d[M.year] : ', date unknown')
     + '<br>'+esc(place) + row('Honors', d[M.honor]) + row('Sponsor', d[M.sponsor])
     + row('Status', STATUS[d[M.status]] + (d[M.removed] ? ' ('+d[M.removed]+')' : ''))
+    + (d[M.prec] ? row('Location', PREC[d[M.prec]]) : '')
     + '<br><span class="lbl">Source: SPLC, Whose Heritage?</span>';
 }
 

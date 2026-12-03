@@ -99,7 +99,17 @@ def clean(v):
     return ' '.join(str(v or '').split())
 
 
+def geocoded():
+    """Places for SPLC rows without coordinates (tools/geocode_missing.py)."""
+    path = os.path.join(DATA, 'splc_geocoded.csv')
+    if not os.path.exists(path):
+        return {}
+    with open(path, newline='') as f:
+        return {(r['feature_name'], r['City'], r['State']): r for r in csv.DictReader(f)}
+
+
 def symbols():
+    extra = geocoded()
     ws = openpyxl.load_workbook(SPLC, read_only=True)['Whose Heritage Master']
     rows = list(ws.iter_rows(values_only=True))
     head = rows[0]
@@ -108,15 +118,21 @@ def symbols():
         if not r or not r[0]:
             continue
         d = dict(zip(head, r))
+        # Precision: '' = SPLC coordinates; else 'feature' / 'city' / 'county'
+        # from our own geocoding of rows SPLC left without coordinates.
+        prec = ''
         try:
             lat, lon = [float(x) for x in str(d['Coordinates']).split(',')]
         except ValueError:
-            continue
+            g = extra.get((str(d.get('feature_name') or '').strip(), str(d.get('City') or '').strip(), str(d.get('State') or '').strip()))
+            if not g:
+                continue
+            lat, lon, prec = float(g['lat']), float(g['lon']), g['precision']
 
         out.append([round(lat, 5), round(lon, 5), year(d['Year Dedicated']),
                     TYPE.get(d['Symbol Type'], 'O'), STATUS.get(d['Tracking Status'], ''),
                     clean(d['feature_name']), clean(d['Honorees']), clean(d['City']),
-                    clean(d['State']), clean(d['Sponsors']), year(d['Year Removed'])])
+                    clean(d['State']), clean(d['Sponsors']), year(d['Year Removed']), prec])
     return out
 
 
