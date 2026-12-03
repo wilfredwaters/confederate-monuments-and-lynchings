@@ -155,7 +155,7 @@ button,select{font:13px sans-serif;padding:5px 10px;border:1px solid #888;border
     <li>The lynching data ends in 1941; monuments run to the present. After 1941 the chart shows monuments only.</li>
     <li>Monument data covers symbols reported to and checked by SPLC; it misses some.</li>
     <li>SPLC gave no coordinates for 61 symbols, mostly roads. We placed 60 of them ourselves with OpenStreetMap: 24 at the named road, school or monument, 36 at the city or county centre (their popups say so).</li>
-    <li>SPLC's public data stops at 2023. We added later changes from news reports (data/splc_updates.csv): Army bases renamed in 2023 and their old names restored in 2025 (officially for new namesakes who share the surname), Confederate school names restored in Shenandoah County, Virginia (2024) and Midland, Texas (2025), the Albert Pike statue reinstalled in Washington, DC (2025), and the last three statues removed from Virginia's Capitol Square (2026). Restored symbols show as a black triangle with an orange outline; each popup cites its source. Other changes since 2023 may be missing. The Arlington Reconciliation Monument, removed in 2023, is due to return by 2027.</li>
+    <li>SPLC's public data stops at 2023. We added later changes from news reports (data/splc_updates.csv): Army bases renamed in 2023 and their old names restored in 2025 (officially for new namesakes who share the surname), Confederate school names restored in Shenandoah County, Virginia (2024) and Midland, Texas (2025), the Albert Pike statue reinstalled in Washington, DC (2025), and the last three statues removed from Virginia's Capitol Square (2026). Restored symbols show as a black triangle with an orange outline, under either symbol filter; each popup cites its source. Other changes since 2023 may be missing. The Arlington Reconciliation Monument, removed in 2023, is due to return by 2027.</li>
     <li><span id="unplaced"></span> victims whose county is unknown are not mapped.</li>
   </ul>
   <p><button id="closeAbout">Close</button></p>
@@ -368,6 +368,8 @@ function lynShown(it){ return filt.lyn && (filt.race === 'all' || it.race === fi
 // Symbol-type filter only. The legend's Monuments and Removed switches act
 // in stateAt: Monuments covers standing ones, Removed covers removed ones.
 function monShown(it){ return filt.sym === 'all' || it.type === 'M'; }
+// Restored symbols show under either filter, from the year they came back.
+function backBy(it, Y){ return !!(it.back && it.back <= Y); }
 function dedShown(it){ return filt.mon && monShown(it); }
 
 // State of one item at year Y: hidden before it happens; bright for
@@ -385,7 +387,7 @@ function stateAt(it, Y, kind){
 function apply(items, group, kind, shown, Y){
   var added = 0;
   items.forEach(function(it){
-    var s = shown(it) ? stateAt(it, Y, kind) : '';
+    var s = (shown(it) || backBy(it, Y)) ? stateAt(it, Y, kind) : '';
     if(s === it.state){ return; }
     if(!s){ group.removeLayer(it.layer); }
     else {
@@ -465,7 +467,7 @@ function goneCount(Y){
 }
 function backCount(Y){
   var n = 0;
-  mon.forEach(function(it){ if(monShown(it) && it.back && it.back <= Y){ n++; } });
+  mon.forEach(function(it){ if(backBy(it, Y)){ n++; } });
   return n;
 }
 
