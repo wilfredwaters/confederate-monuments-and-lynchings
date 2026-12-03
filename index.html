@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="data.js"></script>
+<script src="crt.js"></script>
 <style>
 :root{
   --bg:#fff; --fg:#1d1d1f; --muted:#5f6368; --line:#d0d0d0; --panel:rgba(255,255,255,.96);
@@ -29,6 +30,7 @@ button,select{font:13px sans-serif;padding:5px 10px;border:1px solid #888;border
 #title .k button[aria-pressed="false"]{opacity:.4;text-decoration:line-through}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--lyn);margin-right:4px;vertical-align:middle}
 .tri{display:inline-block;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:10px solid var(--mon);filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff);margin-right:4px;vertical-align:middle}
+.crt{display:inline-block;width:11px;height:9px;background:rgba(123,50,148,.45);border:1.5px solid #7b3294;margin-right:4px;vertical-align:middle}
 .hol{display:inline-block;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:10px solid #aaa;margin-right:4px;vertical-align:middle}
 #filters{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 #search{position:relative;margin-top:6px}
@@ -78,6 +80,7 @@ button,select{font:13px sans-serif;padding:5px 10px;border:1px solid #888;border
     <button data-k="lyn" aria-pressed="true"><i class="dot"></i>Lynching victim</button>
     <button data-k="mon" aria-pressed="true"><i class="tri"></i>Confederate monument</button>
     <button data-k="gone" aria-pressed="true"><b style="color:#1f6fd1">&#9651;</b> Removed</button>
+    <button data-k="crt" aria-pressed="true"><i class="crt"></i>State ban on teaching race (2021&ndash;)</button>
   </div>
   <div id="filters">
     <select id="fSym" aria-label="Confederate symbols shown">
@@ -108,7 +111,7 @@ button,select{font:13px sans-serif;padding:5px 10px;border:1px solid #888;border
   <div id="row">
     <button id="play" aria-label="Play">&#9654; Play</button>
     <span id="yr">1890</span>
-    <input id="slider" type="range" min="1865" max="2024" value="1890" aria-label="Year">
+    <input id="slider" type="range" min="1865" max="2026" value="1890" aria-label="Year">
     <span id="count"></span>
   </div>
   <svg id="chart" role="img" aria-label="Monument dedications (above) and lynchings (below) per year"></svg>
@@ -141,6 +144,9 @@ button,select{font:13px sans-serif;padding:5px 10px;border:1px solid #888;border
   </ul>
   <p>Inspired by <a href="https://monroeworktoday.org/" target="_blank" rel="noopener">Monroe Work Today</a>, which maps a larger lynching record (1835&ndash;1964). Its full data is not public, so it is not used here.</p>
 
+  <h3>State bans on teaching about race</h3>
+  <p>From 2021, states began restricting how public schools teach about racism, often framed as bans on "critical race theory" or "divisive concepts." Purple states have a measure in force: a law, an executive order, a state board rule or an attorney general opinion. A state fills in the year its first measure took effect; click it for the measures and later ones. A dashed outline means a court struck the measure down (Arizona in 2021, New Hampshire in 2024). Source: Education Week, <a href="https://www.edweek.org/policy-politics/map-where-critical-race-theory-is-under-attack/2021/06" target="_blank" rel="noopener">Map: Where Critical Race Theory Is Under Attack</a> (data to July 2026; 21 states plus the two struck down). Many later measures also target diversity, equity and inclusion programs.</p>
+
   <h3>Limits</h3>
   <ul>
     <li>Every lynching count is an undercount: many killings were never reported.</li>
@@ -159,7 +165,7 @@ button,select{font:13px sans-serif;padding:5px 10px;border:1px solid #888;border
 //   markers styled by     chart: dedications per year (up),
 //   age relative to year   lynchings per year (down)
 (function(){
-var YEAR_MIN = 1865, YEAR_MAX = 2024, START = 1890;
+var YEAR_MIN = 1865, YEAR_MAX = 2026, START = 1890;
 var BRIGHT = 10;          // years an item stays bright
 var PLAY_MS = 220;        // per year while playing
 // Map marks stay the same in dark mode (the base map is always light);
@@ -203,6 +209,33 @@ STATE_LABELS.forEach(function(s){
     html:'<span><b class="ab">'+s[0]+'</b><b class="nm">'+esc(s[1])+'</b></span>'});
   L.marker([s[2], s[3]], {icon:icon, pane:'stateLabels', interactive:false, keyboard:false}).addTo(map);
 });
+// State bans on teaching about race (crt.js): states fill purple from the
+// year their first measure took effect; one struck down by a court keeps a
+// dashed outline only from that year.
+var CRT = {}, CRT_COL = '#7b3294', MONTHS_FULL = ['', 'January','February','March','April','May','June','July','August','September','October','November','December'];
+CRT_BANS.forEach(function(b){ CRT[b[0]] = b; });
+map.createPane('crt').style.zIndex = 340;
+var crtLayer = L.geoJson({type:'FeatureCollection', features:STATES.features.filter(function(f){ return CRT[f.properties.s]; })},
+  {pane:'crt', style:{opacity:0, fillOpacity:0}, onEachFeature:function(f, l){ l.bindPopup(function(){ return crtPopup(CRT[f.properties.s]); }); }}).addTo(map);
+var STATE_NAME = {};
+STATE_LABELS.forEach(function(s){ STATE_NAME[s[0]] = s[1]; });
+function crtPopup(b){
+  return '<b>'+esc(STATE_NAME[b[0]] || b[0])+'</b><br><span class="lbl">State ban on teaching about race</span>'
+    + '<br>'+(b[2] ? MONTHS_FULL[b[2]]+' ' : '')+b[1]+': '+esc(b[3])
+    + (b[4] ? '<br>Later: '+esc(b[4]) : '')
+    + (b[5] ? '<br><b>Struck down by a court in '+b[5]+'.</b>' : '')
+    + '<br><span class="lbl">Source: <a href="https://www.edweek.org/policy-politics/map-where-critical-race-theory-is-under-attack/2021/06" target="_blank" rel="noopener">Education Week</a></span>';
+}
+function crtStyle(Y){
+  crtLayer.eachLayer(function(l){
+    var b = CRT[l.feature.properties.s];
+    if(!filt.crt || Y < b[1]){ l.setStyle({opacity:0, fillOpacity:0}); return; }
+    if(b[5] && Y >= b[5]){ l.setStyle({color:CRT_COL, weight:1.5, opacity:.8, dashArray:'4 4', fillOpacity:0}); return; }
+    l.setStyle({color:CRT_COL, weight:Y === b[1] ? 3 : 1.5, opacity:.9, dashArray:null, fillColor:CRT_COL, fillOpacity:Y === b[1] ? .4 : .22});
+  });
+}
+function crtCount(Y){ return CRT_BANS.filter(function(b){ return Y >= b[1] && !(b[5] && Y >= b[5]); }).length; }
+
 function stateZoom(){ map.getContainer().classList.toggle('st-full', map.getZoom() >= STATE_FULL_ZOOM); }
 map.on('zoomend', stateZoom); stateZoom();
 
@@ -271,7 +304,7 @@ var STYLE = {
 };
 
 // lyn, mon, gone: legend switches (true = shown).
-var filt = {sym:'M', race:'all', mode:'cum', lyn:true, mon:true, gone:true};
+var filt = {sym:'M', race:'all', mode:'cum', lyn:true, mon:true, gone:true, crt:true};
 
 function lynShown(it){ return filt.lyn && (filt.race === 'all' || it.race === filt.race); }
 // Symbol-type filter only. The legend's Monuments and Removed switches act
@@ -327,7 +360,9 @@ function setYear(Y){
   if(newVictims){ monGroup.eachLayer(function(l){ l.bringToFront(); }); }
   $('count').textContent = 'By '+year+': '+cumCount(lyn, lynShown, year).toLocaleString()+' lynching victims recorded · '
     + cumCount(mon, dedShown, year).toLocaleString()+' '+(filt.sym === 'M' ? 'monuments' : 'symbols')+' dedicated'
-    + (filt.gone ? ' \u00b7 '+goneCount(year).toLocaleString()+' removed' : '');
+    + (filt.gone ? ' \u00b7 '+goneCount(year).toLocaleString()+' removed' : '')
+    + (filt.crt && crtCount(year) ? ' \u00b7 '+crtCount(year)+' states ban teaching about race' : '');
+  crtStyle(year);
   cursor();
 }
 

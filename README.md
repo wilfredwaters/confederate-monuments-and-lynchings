@@ -18,3 +18,7 @@ Serve the repo root (`python3 -m http.server`) and open
 `/tests/run.html`; it runs the real page and prints PASS or the
 failures. `tests/legend_toggles.js` checks that each legend switch works
 on its own.
+
+## State bans on teaching about race
+
+`crt.js`: state measures restricting teaching about racism ("critical race theory", "divisive concepts"), 2021-2026, with the year the first took effect and any court ruling against it. Source: Education Week, "Map: Where Critical Race Theory Is Under Attack" (data to 7 July 2026).
