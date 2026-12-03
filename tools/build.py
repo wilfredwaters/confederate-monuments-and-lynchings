@@ -132,7 +132,38 @@ def symbols():
         out.append([round(lat, 5), round(lon, 5), year(d['Year Dedicated']),
                     TYPE.get(d['Symbol Type'], 'O'), STATUS.get(d['Tracking Status'], ''),
                     clean(d['feature_name']), clean(d['Honorees']), clean(d['City']),
-                    clean(d['State']), clean(d['Sponsors']), year(d['Year Removed']), prec])
+                    clean(d['State']), clean(d['Sponsors']), year(d['Year Removed']), prec, None, ''])
+    return updated(out)
+
+
+def updated(out):
+    """Apply data/splc_updates.csv: changes after SPLC's last update (2023).
+
+    Rows match SPLC symbols by name prefix, city and state. Actions:
+    renamed / removed set the status and year; restored adds a year the
+    name or statue came back (field 12); add appends a symbol SPLC lacks.
+    Field 13 carries 'note|source|url' for the popup.
+    """
+    path = os.path.join(DATA, 'splc_updates.csv')
+    if not os.path.exists(path):
+        return out
+    with open(path, newline='') as f:
+        for u in csv.DictReader(f):
+            note = '|'.join([u['note'], u['source'], u['url']])
+            if u['action'] == 'add':
+                out.append([float(u['lat']), float(u['lon']), int(u['dedicated']), u['type'], 'X', u['feature_name'],
+                            '', u['City'], u['State'], '', int(u['year']), '', None, note])
+                continue
+            hits = [r for r in out if r[5].startswith(clean(u['feature_name'])) and r[7] == u['City'] and r[8] == u['State']]
+            if not hits:
+                sys.exit('splc_updates.csv: no match for ' + u['feature_name'])
+            for r in hits:
+                if u['action'] == 'restored':
+                    r[12] = int(u['year'])
+                else:
+                    r[4] = {'renamed': 'N', 'removed': 'X'}[u['action']]
+                    r[10] = int(u['year'])
+                r[13] = (r[13] + ' || ' if r[13] else '') + note
     return out
 
 

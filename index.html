@@ -82,6 +82,7 @@ button,select{font:13px sans-serif;padding:5px 10px;border:1px solid #888;border
     <button data-k="gone" aria-pressed="true"><b style="color:#1f6fd1">&#9651;</b> Removed</button>
     <button data-k="crt" aria-pressed="true"><i class="crt"></i>State ban on teaching race (2021&ndash;)</button>
     <span style="font-size:12px;color:var(--muted);align-self:center"><b style="color:#e66101">- - -</b> struck down</span>
+    <span style="font-size:12px;color:var(--muted);align-self:center"><b style="color:#e66101">&#9650;</b> Restored (2024&ndash;)</span>
   </div>
   <div id="filters">
     <select id="fSym" aria-label="Confederate symbols shown">
@@ -154,7 +155,7 @@ button,select{font:13px sans-serif;padding:5px 10px;border:1px solid #888;border
     <li>The lynching data ends in 1941; monuments run to the present. After 1941 the chart shows monuments only.</li>
     <li>Monument data covers symbols reported to and checked by SPLC; it misses some.</li>
     <li>SPLC gave no coordinates for 61 symbols, mostly roads. We placed 60 of them ourselves with OpenStreetMap: 24 at the named road, school or monument, 36 at the city or county centre (their popups say so).</li>
-    <li>SPLC's public data stops at 2023, so removals after that are missing; removals continued, and some symbols have since been restored.</li>
+    <li>SPLC's public data stops at 2023. We added later changes from news reports (data/splc_updates.csv): Army bases renamed in 2023 and their old names restored in 2025 (officially for new namesakes who share the surname), Confederate school names restored in Shenandoah County, Virginia (2024) and Midland, Texas (2025), the Albert Pike statue reinstalled in Washington, DC (2025), and the last three statues removed from Virginia's Capitol Square (2026). Restored symbols show as a black triangle with an orange outline; each popup cites its source. Other changes since 2023 may be missing. The Arlington Reconciliation Monument, removed in 2023, is due to return by 2027.</li>
     <li><span id="unplaced"></span> victims whose county is unknown are not mapped.</li>
   </ul>
   <p><button id="closeAbout">Close</button></p>
@@ -174,10 +175,10 @@ var PLAY_MS = 220;        // per year while playing
 // Map marks stay the same in dark mode (the base map is always light);
 // chart bars follow the theme. Bright red vs near-black: far apart in
 // both hue and lightness.
-var COL = {lyn:'#e41a1c', mon:'#111', gone:'#1f6fd1', monBar:getVar('--mon')};
+var COL = {lyn:'#e41a1c', mon:'#111', gone:'#1f6fd1', back:'#e66101', monBar:getVar('--mon')};
 
 // data.js row layouts (see tools/build.py).
-var M = {lat:0, lon:1, year:2, type:3, status:4, name:5, honor:6, city:7, state:8, sponsor:9, removed:10, prec:11};
+var M = {lat:0, lon:1, year:2, type:3, status:4, name:5, honor:6, city:7, state:8, sponsor:9, removed:10, prec:11, back:12, upd:13};
 // Where SPLC gave no coordinates we geocoded the symbol (tools/geocode_missing.py).
 var PREC = {feature:'Placed by us from its name and city (OpenStreetMap)', city:'Approximate: placed at the city centre', county:'Approximate: placed at the county centre'};
 var V = {lat:0, lon:1, year:2, month:3, day:4, name:5, race:6, alleged:7, method:8, county:9, state:10, city:11, src:12};
@@ -317,8 +318,19 @@ function monHtml(d){
   return '<b>'+esc(d[M.name])+'</b><br>'+esc(TYPE[d[M.type]])+(d[M.year] ? ', dedicated '+d[M.year] : ', date unknown')
     + '<br>'+esc(place) + row('Honors', d[M.honor]) + row('Sponsor', d[M.sponsor])
     + row('Status', STATUS[d[M.status]] + (d[M.removed] ? ' ('+d[M.removed]+')' : ''))
+    + (d[M.back] ? '<br><b style="color:'+COL.back+'">Restored '+d[M.back]+'</b>' : '')
     + (d[M.prec] ? row('Location', PREC[d[M.prec]]) : '')
-    + '<br><span class="lbl">Source: SPLC, Whose Heritage?</span>';
+    + updHtml(d[M.upd])
+    + '<br><span class="lbl">Source: SPLC, Whose Heritage?'+(d[M.upd] ? '; later changes as cited above' : '')+'</span>';
+}
+
+// Changes after SPLC's last update (data/splc_updates.csv): 'note|source|url', joined by ' || '.
+function updHtml(u){
+  if(!u){ return ''; }
+  return u.split(' || ').map(function(x){
+    var p = x.split('|');
+    return '<br>'+esc(p[0])+'. <span class="lbl"><a href="'+esc(p[2])+'" target="_blank" rel="noopener">'+esc(p[1])+'</a></span>';
+  }).join('');
 }
 
 // --- Items ----------------------------------------------------------
@@ -339,13 +351,14 @@ var lyn = LYN.map(function(d){
 var mon = MON.filter(function(d){ return d[M.year]; }).map(function(d){
   var l = new Triangle([d[M.lat], d[M.lon]], {renderer:canvas, radius:6, weight:2.6, color:'#fff', fillColor:COL.mon});
   l.bindPopup(function(){ return monHtml(d); }, {maxWidth:280});
-  return {d:d, y:d[M.year], gone:d[M.removed], type:d[M.type], layer:l, state:''};
+  return {d:d, y:d[M.year], gone:d[M.removed], back:d[M.back], type:d[M.type], layer:l, state:''};
 });
 
 var STYLE = {
   lyn:{'new':{fillOpacity:0.9, opacity:0.9}, old:{fillOpacity:0.28, opacity:0.3}},
   mon:{'new':{fillOpacity:1, fillColor:COL.mon, opacity:1, color:'#fff', weight:2.6}, old:{fillOpacity:0.6, fillColor:COL.mon, opacity:0.8, color:'#fff', weight:2.6},
-       gone:{fillOpacity:1, fillColor:'#fff', opacity:1, color:COL.gone, weight:2.8}}
+       gone:{fillOpacity:1, fillColor:'#fff', opacity:1, color:COL.gone, weight:2.8},
+       back:{fillOpacity:1, fillColor:COL.mon, opacity:1, color:COL.back, weight:3}}
 };
 
 // lyn, mon, gone: legend switches (true = shown).
@@ -361,6 +374,7 @@ function dedShown(it){ return filt.mon && monShown(it); }
 // BRIGHT years; faded after (or hidden, in window mode); gray once removed.
 function stateAt(it, Y, kind){
   if(it.y > Y){ return ''; }
+  if(kind === 'mon' && it.back && it.back <= Y){ return filt.mon ? 'back' : ''; }
   if(kind === 'mon' && it.gone && it.gone <= Y){ return filt.gone ? 'gone' : ''; }
   if(kind === 'mon' && !filt.mon){ return ''; }
   if(Y - it.y < BRIGHT){ return 'new'; }
@@ -406,6 +420,7 @@ function setYear(Y){
   $('count').textContent = 'By '+year+': '+cumCount(lyn, lynShown, year).toLocaleString()+' lynching victims recorded · '
     + cumCount(mon, dedShown, year).toLocaleString()+' '+(filt.sym === 'M' ? 'monuments' : 'symbols')+' dedicated'
     + (filt.gone ? ' \u00b7 '+goneCount(year).toLocaleString()+' removed' : '')
+    + (backCount(year) ? ' \u00b7 '+backCount(year)+' restored' : '')
     + (filt.crt && crtCount(year) ? ' \u00b7 '+crtCount(year)+' states ban teaching about race' : '');
   crtStyle(year);
   cursor();
@@ -445,7 +460,12 @@ function el(tag, a, parent){
 
 function goneCount(Y){
   var n = 0;
-  mon.forEach(function(it){ if(monShown(it) && it.gone && it.gone <= Y){ n++; } });
+  mon.forEach(function(it){ if(monShown(it) && it.gone && it.gone <= Y && !(it.back && it.back <= Y)){ n++; } });
+  return n;
+}
+function backCount(Y){
+  var n = 0;
+  mon.forEach(function(it){ if(monShown(it) && it.back && it.back <= Y){ n++; } });
   return n;
 }
 
