@@ -82,7 +82,7 @@ button,select{font:13px sans-serif;padding:5px 10px;border:1px solid #888;border
     <button data-k="gone" aria-pressed="true"><b style="color:#1f6fd1">&#9651;</b> Removed</button>
     <button data-k="crt" aria-pressed="true"><i class="crt"></i>State ban on teaching race (2021&ndash;)</button>
     <span style="font-size:12px;color:var(--muted);align-self:center"><b style="color:#e66101">- - -</b> struck down</span>
-    <span style="font-size:12px;color:var(--muted);align-self:center"><b style="color:#e66101">&#9650;</b> Restored (2024&ndash;)</span>
+    <span style="font-size:12px;color:var(--muted);align-self:center"><b style="color:#00a86b;-webkit-text-stroke:1px #111">&#9650;</b> Restored (2024&ndash;)</span>
   </div>
   <div id="filters">
     <select id="fSym" aria-label="Confederate symbols shown">
@@ -155,7 +155,7 @@ button,select{font:13px sans-serif;padding:5px 10px;border:1px solid #888;border
     <li>The lynching data ends in 1941; monuments run to the present. After 1941 the chart shows monuments only.</li>
     <li>Monument data covers symbols reported to and checked by SPLC; it misses some.</li>
     <li>SPLC gave no coordinates for 61 symbols, mostly roads. We placed 60 of them ourselves with OpenStreetMap: 24 at the named road, school or monument, 36 at the city or county centre (their popups say so).</li>
-    <li>SPLC's public data stops at 2023. We added later changes from news reports (data/splc_updates.csv): Army bases renamed in 2023 and their old names restored in 2025 (officially for new namesakes who share the surname), Confederate school names restored in Shenandoah County, Virginia (2024) and Midland, Texas (2025), the Albert Pike statue reinstalled in Washington, DC (2025), and the last three statues removed from Virginia's Capitol Square (2026). Restored symbols show as a black triangle with an orange outline, under either symbol filter; each popup cites its source. Other changes since 2023 may be missing. The Arlington Reconciliation Monument, removed in 2023, is due to return by 2027.</li>
+    <li>SPLC's public data stops at 2023. We added later changes from news reports (data/splc_updates.csv): Army bases renamed in 2023 and their old names restored in 2025 (officially for new namesakes who share the surname), Confederate school names restored in Shenandoah County, Virginia (2024) and Midland, Texas (2025), the Albert Pike statue reinstalled in Washington, DC (2025), the Arlington Confederate Memorial (2023), and removals in Jacksonville (2023), Grenada, Mississippi (2024), Edenton, North Carolina (2025), Richmond's Capitol Square (2026) and Port Gibson, Mississippi (2026). Restored symbols show as a green triangle, under either symbol filter; each popup cites its source. Other changes since 2023 may be missing. The Arlington Reconciliation Monument, removed in 2023, is due to return by 2027.</li>
     <li><span id="unplaced"></span> victims whose county is unknown are not mapped.</li>
   </ul>
   <p><button id="closeAbout">Close</button></p>
@@ -175,7 +175,7 @@ var PLAY_MS = 220;        // per year while playing
 // Map marks stay the same in dark mode (the base map is always light);
 // chart bars follow the theme. Bright red vs near-black: far apart in
 // both hue and lightness.
-var COL = {lyn:'#e41a1c', mon:'#111', gone:'#1f6fd1', back:'#e66101', monBar:getVar('--mon')};
+var COL = {lyn:'#e41a1c', mon:'#111', gone:'#1f6fd1', back:'#00a86b', monBar:getVar('--mon')};
 
 // data.js row layouts (see tools/build.py).
 var M = {lat:0, lon:1, year:2, type:3, status:4, name:5, honor:6, city:7, state:8, sponsor:9, removed:10, prec:11, back:12, upd:13};
@@ -358,7 +358,7 @@ var STYLE = {
   lyn:{'new':{fillOpacity:0.9, opacity:0.9}, old:{fillOpacity:0.28, opacity:0.3}},
   mon:{'new':{fillOpacity:1, fillColor:COL.mon, opacity:1, color:'#fff', weight:2.6}, old:{fillOpacity:0.6, fillColor:COL.mon, opacity:0.8, color:'#fff', weight:2.6},
        gone:{fillOpacity:1, fillColor:'#fff', opacity:1, color:COL.gone, weight:2.8},
-       back:{fillOpacity:1, fillColor:COL.mon, opacity:1, color:COL.back, weight:3}}
+       back:{fillOpacity:1, fillColor:COL.back, opacity:1, color:COL.mon, weight:1.5}}
 };
 
 // lyn, mon, gone: legend switches (true = shown).
