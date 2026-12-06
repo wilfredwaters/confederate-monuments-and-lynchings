@@ -6,6 +6,7 @@
 <title>Monuments and Lynchings</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="locate.js"></script>
 <script src="data.js"></script>
 <script src="crt.js"></script>
 <style>
@@ -607,6 +608,7 @@ var BASE = {
     attribution:'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, USGS, &copy; OpenStreetMap contributors'})
 };
 map.eachLayer(function(l){ if(l instanceof L.TileLayer){ BASE['Light gray'] = l; } });
+locateMe(map, {zoom:function(){ return 10; }, area:[[24.4, -125], [49.5, -66.9]], place:'the contiguous US'});
 L.control.layers(BASE, null, {position:'bottomleft', collapsed:true}).addTo(map);
 
 // --- Search ---------------------------------------------------------
