@@ -9,6 +9,9 @@
 <script src="data.js"></script>
 <script src="crt.js"></script>
 <style>
+/* Phone drag bar: hidden on desktop, where the sheet adds no box. */
+#grab{display:none}
+#sheet{display:contents}
 :root{
   --bg:#fff; --fg:#1d1d1f; --muted:#5f6368; --line:#d0d0d0; --panel:rgba(255,255,255,.96);
   --lyn:#e41a1c; --mon:#111; --accent:#1d1d1f; --warn:#fff4d6; --warn-line:#e0b84f;
@@ -51,10 +54,16 @@ button,select{font:13px sans-serif;padding:5px 10px;border:1px solid #888;border
 /* Phone: map and timeline stay pinned at the top; legend, filters,
    search and the data note scroll underneath, off the map. */
 @media (max-width:700px){
-  html,body{height:auto}
-  body{display:flex;flex-direction:column}
-  #map{position:sticky;top:0;bottom:auto;height:40vh;height:40svh;flex:none;order:1;z-index:1100}
-  #panel{position:sticky;top:40vh;top:40svh;height:192px;flex:none;order:2;z-index:1100;background:var(--bg);padding:6px 16px;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+  :root{--mapH:40svh}
+  html,body{height:100%;overflow:hidden}
+  body{display:flex;flex-direction:column;height:100svh}
+  #map{position:relative;top:auto;bottom:auto;left:auto;right:auto;flex:none;height:var(--mapH);z-index:1100}
+  /* Drag the bar to give the map any share of the screen (15-90%); tap steps 25/50/85%. */
+  #grab{display:flex;flex:none;justify-content:center;align-items:center;height:22px;min-height:36px;width:100%;padding:0;border:0;border-top:1px solid var(--line);border-radius:0;background:var(--bg);touch-action:none;cursor:row-resize;z-index:1100}
+  #grab span{width:40px;height:5px;border-radius:3px;background:#9a9aa2}
+  #sheet{display:flex;flex-direction:column;flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;background:var(--bg)}
+  #sheet>*{flex-shrink:0}
+  #panel{position:sticky;top:0;height:192px;flex:none;order:2;z-index:1100;background:var(--bg);padding:6px 16px;box-shadow:0 2px 8px rgba(0,0,0,.18)}
   #yr{font-size:22px;min-width:52px}
   #count{font-size:12px;line-height:1.3}
   #chart{min-height:0}
@@ -73,6 +82,8 @@ button,select{font:13px sans-serif;padding:5px 10px;border:1px solid #888;border
 </head>
 <body>
 <div id="map"></div>
+<button id="grab" type="button" aria-label="Drag or tap to resize the map"><span></span></button>
+<div id="sheet">
 
 <div id="title">
   <h1>Monuments and Lynchings</h1>
@@ -117,6 +128,8 @@ button,select{font:13px sans-serif;padding:5px 10px;border:1px solid #888;border
     <span id="count"></span>
   </div>
   <svg id="chart" role="img" aria-label="Monument dedications (above) and lynchings (below) per year"></svg>
+</div>
+
 </div>
 
 <div id="about" role="dialog" aria-modal="true"><div class="box">
@@ -696,6 +709,50 @@ L.DomEvent.disableScrollPropagation($('title'));
 
 drawChart();
 setYear(START);
+})();
+</script>
+<script>
+// Phone grab bar between map and sheet (same as the regime-change app).
+// Drag: the map takes any height from 15% to 90% of the screen and stays
+// there. Tap: steps through 25%, 50% and 85%. Leaflet redraws on the
+// window resize event fired after each change.
+(function(){
+var SNAPS = [0.25, 0.5, 0.85], MAP_MIN = 0.15, MAP_MAX = 0.9, TAP_PX = 6;
+var grab = document.getElementById('grab'), mapEl = document.getElementById('map');
+var drag = null, snap = 1;
+
+function setMapH(px){
+  var vh = window.innerHeight;
+  px = Math.max(vh * MAP_MIN, Math.min(vh * MAP_MAX, px));
+  document.documentElement.style.setProperty('--mapH', px + 'px');
+  window.dispatchEvent(new Event('resize'));
+}
+function nearest(){
+  var share = mapEl.offsetHeight / window.innerHeight, best = 0;
+  SNAPS.forEach(function(s, i){ if(Math.abs(s - share) < Math.abs(SNAPS[best] - share)){ best = i; } });
+  return best;
+}
+
+grab.addEventListener('pointerdown', function(e){
+  grab.setPointerCapture(e.pointerId);
+  drag = {y:e.clientY, h:mapEl.offsetHeight, moved:false};
+});
+grab.addEventListener('pointermove', function(e){
+  if(!drag){ return; }
+  var dy = e.clientY - drag.y;
+  if(Math.abs(dy) > TAP_PX){ drag.moved = true; }
+  if(drag.moved){ setMapH(drag.h + dy); }
+});
+grab.addEventListener('pointerup', function(){
+  if(!drag){ return; }
+  if(drag.moved){ snap = nearest(); }
+  else { snap = (snap + 1) % SNAPS.length; setMapH(window.innerHeight * SNAPS[snap]); }
+  drag = null;
+});
+grab.addEventListener('keydown', function(e){
+  if(e.key === 'ArrowUp'){ e.preventDefault(); snap = Math.max(0, snap - 1); setMapH(window.innerHeight * SNAPS[snap]); }
+  if(e.key === 'ArrowDown'){ e.preventDefault(); snap = Math.min(SNAPS.length - 1, snap + 1); setMapH(window.innerHeight * SNAPS[snap]); }
+});
 })();
 </script>
 </body>
