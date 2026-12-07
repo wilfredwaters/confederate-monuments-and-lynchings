@@ -4,6 +4,7 @@ window.__tests.push({name:'legend switches', run:async function(){
   var wait = function(ms){ return new Promise(function(r){ setTimeout(r, ms); }); };
   var btn = function(k){ return document.querySelector('#title .k [data-k="'+k+'"]'); };
   var on = function(k){ return btn(k).getAttribute('aria-pressed') === 'true'; };
+  var layer = async function(k){ document.querySelector('#title .k [data-layer="'+k+'"]').click(); await wait(50); };
   var set = async function(k, v){ if(on(k) !== v){ btn(k).click(); await wait(50); } };
 
   // Removed monuments are drawn with a blue outline (COL.gone).
@@ -21,7 +22,7 @@ window.__tests.push({name:'legend switches', run:async function(){
   var s = document.getElementById('slider'); s.value = 2024; s.oninput(); await wait(50);
   var fails = [];
 
-  await set('lyn', false); await set('mon', false); await set('gone', true);
+  await layer('lyn'); await set('mon', false); await set('gone', true);
   if(goneShown() === 0){ fails.push('removed hidden while Removed is on and Monuments off'); }
   if(standingShown() !== 0){ fails.push('standing shown while Monuments off'); }
 
@@ -32,6 +33,10 @@ window.__tests.push({name:'legend switches', run:async function(){
   if(standingShown() === 0){ fails.push('standing hidden while Monuments on'); }
   if(goneShown() !== 0){ fails.push('removed shown with Monuments on, Removed off'); }
 
-  await set('gone', true); await set('lyn', true);
+  await set('gone', true);
+  await layer('syms');
+  if(goneShown() + standingShown() !== 0){ fails.push('symbols shown while their layer is off'); }
+  await layer('syms'); await layer('lyn');
+  if(!goneShown() || !standingShown()){ fails.push('symbols hidden after their layer came back'); }
   return fails;
 }});

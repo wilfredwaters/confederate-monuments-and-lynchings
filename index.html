@@ -28,8 +28,14 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px/1.
 button,select{font:13px sans-serif;padding:5px 10px;border:1px solid #888;border-radius:6px;background:#fff;color:var(--fg);cursor:pointer}
 #title{position:absolute;top:10px;left:56px;z-index:500;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;max-width:min(420px,calc(100vw - 90px));box-shadow:0 1px 6px rgba(0,0,0,.15)}
 #title h1{font:700 17px/1.2 Georgia,serif;margin:0 0 4px}
-#title .k{display:flex;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:4px 0}
-/* Legend entries double as layer switches. */
+#title .k{margin:4px 0}
+#title .cats{display:flex;gap:6px;flex-wrap:wrap}
+/* Layer list: a checkbox per layer; its categories fold away while it is off. */
+.lay label{display:flex;gap:7px;align-items:center;min-height:26px;font-size:13px;cursor:pointer}
+.lay input{flex:none;width:16px;height:16px;margin:0}
+.lay .cats{margin:0 0 4px 23px}
+.lay label:has(input:not(:checked))+.cats{display:none}
+@media (max-width:700px){.lay label{min-height:36px}}
 #title .k button{font:12px sans-serif;padding:3px 7px;border:1px solid var(--line);border-radius:5px;background:transparent;color:var(--fg)}
 #title .k button[aria-pressed="false"]{opacity:.4;text-decoration:line-through}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--lyn);margin-right:4px;vertical-align:middle}
@@ -89,12 +95,17 @@ button,select{font:13px sans-serif;padding:5px 10px;border:1px solid #888;border
 <div id="title">
   <h1>Monuments and Lynchings</h1>
   <div class="k" title="Click to show or hide">
-    <button data-k="lyn" aria-pressed="true"><i class="dot"></i>Lynching victim</button>
-    <button data-k="mon" aria-pressed="true"><i class="tri"></i>Confederate monument</button>
-    <button data-k="gone" aria-pressed="true"><b style="color:#1f6fd1">&#9651;</b> Removed</button>
-    <button data-k="crt" aria-pressed="true"><i class="crt"></i>State ban on teaching race (2021&ndash;)</button>
-    <span style="font-size:12px;color:var(--muted);align-self:center"><b style="color:#e66101">- - -</b> struck down</span>
-    <span style="font-size:12px;color:var(--muted);align-self:center"><b style="color:#00a86b;-webkit-text-stroke:1px #111">&#9650;</b> Restored (2024&ndash;)</span>
+    <div class="lay"><label><input type="checkbox" data-layer="lyn" checked><i class="dot"></i><span>Lynching victims</span></label></div>
+    <div class="lay"><label><input type="checkbox" data-layer="syms" checked><span>Confederate symbols</span></label>
+    <div class="cats">
+      <button data-k="mon" aria-pressed="true"><i class="tri"></i>Confederate monument</button>
+      <button data-k="gone" aria-pressed="true"><b style="color:#1f6fd1">&#9651;</b> Removed</button>
+      <span style="font-size:12px;color:var(--muted);align-self:center"><b style="color:#00a86b;-webkit-text-stroke:1px #111">&#9650;</b> Restored (2024&ndash;)</span>
+    </div></div>
+    <div class="lay"><label><input type="checkbox" data-layer="crt" checked><i class="crt"></i><span>State bans on teaching race (2021&ndash;)</span></label>
+    <div class="cats">
+      <span style="font-size:12px;color:var(--muted);align-self:center"><b style="color:#e66101">- - -</b> struck down</span>
+    </div></div>
   </div>
   <div id="filters">
     <select id="fSym" aria-label="Confederate symbols shown">
@@ -375,8 +386,8 @@ var STYLE = {
        back:{fillOpacity:1, fillColor:COL.back, opacity:1, color:COL.mon, weight:1.5}}
 };
 
-// lyn, mon, gone: legend switches (true = shown).
-var filt = {sym:'M', race:'all', mode:'cum', lyn:true, mon:true, gone:true, crt:true};
+// lyn, syms, crt: layers; mon, gone: categories of syms (true = shown).
+var filt = {sym:'M', race:'all', mode:'cum', lyn:true, syms:true, mon:true, gone:true, crt:true};
 
 function lynShown(it){ return filt.lyn && (filt.race === 'all' || it.race === filt.race); }
 // Symbol-type filter only. The legend's Monuments and Removed switches act
@@ -384,12 +395,12 @@ function lynShown(it){ return filt.lyn && (filt.race === 'all' || it.race === fi
 function monShown(it){ return filt.sym === 'all' || it.type === 'M'; }
 // Restored symbols show under either filter, from the year they came back.
 function backBy(it, Y){ return !!(it.back && it.back <= Y); }
-function dedShown(it){ return filt.mon && monShown(it); }
+function dedShown(it){ return filt.syms && filt.mon && monShown(it); }
 
 // State of one item at year Y: hidden before it happens; bright for
 // BRIGHT years; faded after (or hidden, in window mode); gray once removed.
 function stateAt(it, Y, kind){
-  if(it.y > Y){ return ''; }
+  if(it.y > Y || kind === 'mon' && !filt.syms){ return ''; }
   if(kind === 'mon' && it.back && it.back <= Y){ return filt.mon ? 'back' : ''; }
   if(kind === 'mon' && it.gone && it.gone <= Y){ return filt.gone ? 'gone' : ''; }
   if(kind === 'mon' && !filt.mon){ return ''; }
@@ -435,7 +446,7 @@ function setYear(Y){
   if(newVictims){ monGroup.eachLayer(function(l){ l.bringToFront(); }); }
   $('count').textContent = 'By '+year+': '+cumCount(lyn, lynShown, year).toLocaleString()+' lynching victims recorded · '
     + cumCount(mon, dedShown, year).toLocaleString()+' '+(filt.sym === 'M' ? 'monuments' : 'symbols')+' dedicated'
-    + (filt.gone ? ' \u00b7 '+goneCount(year).toLocaleString()+' removed' : '')
+    + (filt.syms && filt.gone ? ' \u00b7 '+goneCount(year).toLocaleString()+' removed' : '')
     + (backCount(year) ? ' \u00b7 '+backCount(year)+' restored' : '')
     + (filt.crt && crtCount(year) ? ' \u00b7 '+crtCount(year)+' states ban teaching about race' : '');
   crtStyle(year);
@@ -488,7 +499,7 @@ function backCount(Y){
 // Removals per year, for monuments shown.
 function removedPerYear(){
   var c = {};
-  if(!filt.gone){ return c; }
+  if(!filt.syms || !filt.gone){ return c; }
   mon.forEach(function(it){ if(monShown(it) && it.gone){ c[it.gone] = (c[it.gone] || 0) + 1; } });
   return c;
 }
@@ -565,6 +576,10 @@ function refilter(){
   drawChart(); setYear(year);
 }
 ['fSym', 'fRace', 'fMode'].forEach(function(id){ $(id).onchange = refilter; });
+document.querySelector('#title .k').onchange = function(e){
+  filt[e.target.dataset.layer] = e.target.checked;
+  drawChart(); setYear(year);
+};
 Array.prototype.forEach.call(document.querySelectorAll('#title .k button'), function(b){
   b.onclick = function(){
     var k = b.getAttribute('data-k');
@@ -667,10 +682,11 @@ function goItem(it, kind){
   stop();
   if(kind === 'mon'){
     if(!monShown(it)){ $('fSym').value = 'all'; }
+    setLayer('syms');
     setSwitch('mon', true);
   } else {
     if(!lynShown(it)){ $('fRace').value = 'all'; }
-    setSwitch('lyn', true);
+    setLayer('lyn');
   }
   refilter();
   setYear(it.y);
@@ -678,6 +694,10 @@ function goItem(it, kind){
   it.layer.openPopup();
 }
 
+function setLayer(k){
+  filt[k] = true;
+  document.querySelector('#title .k [data-layer="'+k+'"]').checked = true;
+}
 function setSwitch(k, v){
   filt[k] = v;
   document.querySelector('#title .k [data-k="'+k+'"]').setAttribute('aria-pressed', v);
