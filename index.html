@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="locate.js"></script>
+<script src="dock.js"></script>
 <script src="data.js"></script>
 <script src="crt.js"></script>
 <style>
@@ -196,7 +197,7 @@ button,select{font:13px sans-serif;padding:5px 10px;border:1px solid #888;border
 (function(){
 var YEAR_MIN = 1865, YEAR_MAX = 2026, START = 1890;
 var BRIGHT = 10;          // years an item stays bright
-var PLAY_MS = 220;        // per year while playing
+var PLAY_MS = 220;        // a year with a lynching or a dedication
 // Map marks stay the same in dark mode (the base map is always light);
 // chart bars follow the theme. Bright red vs near-black: far apart in
 // both hue and lightness.
@@ -218,6 +219,7 @@ function $(id){ return document.getElementById(id); }
 
 // --- Map ------------------------------------------------------------
 
+dock.panel({id:'title', side:'left', width:380, bottom:'190px'});
 var map = L.map('map', {preferCanvas:true, minZoom:3}).setView([34.5, -88], 5);
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {maxZoom:16,
   attribution:'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors'}).addTo(map);
@@ -453,18 +455,24 @@ function setYear(Y){
   cursor();
 }
 
+var speed = dock.speed($('play'));
+// Quiet years, with nothing new to see, go by twice as fast.
+function wait(){ return (lyn.some(function(it){ return it.y === year && lynShown(it); }) || mon.some(function(it){ return it.y === year && dedShown(it); }) ? PLAY_MS : PLAY_MS / 2) / speed(); }
+
 function play(){
   if(timer){ stop(); return; }
   if(year >= YEAR_MAX){ setYear(YEAR_MIN); }
   $('play').innerHTML = '&#10074;&#10074; Pause';
-  timer = setInterval(function(){
-    if(year >= YEAR_MAX){ stop(); return; }
-    setYear(year + 1);
-  }, PLAY_MS);
+  timer = setTimeout(step, wait());
+}
+function step(){
+  if(year >= YEAR_MAX){ stop(); return; }
+  setYear(year + 1);
+  timer = setTimeout(step, wait());
 }
 
 function stop(){
-  clearInterval(timer); timer = null;
+  clearTimeout(timer); timer = null;
   $('play').innerHTML = '&#9654; Play';
 }
 
